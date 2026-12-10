@@ -2045,19 +2045,23 @@ $("editForm").onsubmit=async e=>{
       changes.status={antes:old.status,despues:"PENDIENTE"};
     }
 
-    if(!Object.keys(changes).length){
-      throw new Error("No se detectaron cambios.");
+    const hasPendingPhotos = isMerchandise && detailRows.some(row => (row._pendingDetailPhotos||[]).length>0);
+    if(!Object.keys(changes).length && !hasPendingPhotos){
+      throw new Error("No se detectaron cambios ni fotografías nuevas.");
     }
 
-    const {error:saveError}=await sup.rpc("save_report_edit_atomic",{
-      p_report_id:id,
-      p_reason:reason,
-      p_payload:payload,
-      p_changes:changes,
-      p_details:details
-    });
-
-    if(saveError)throw saveError;
+    // Si solo se adjuntan fotos, no invocar la RPC de edición: subirlas
+    // directamente al consignatario existente evita exigir un cambio de texto.
+    if(Object.keys(changes).length){
+      const {error:saveError}=await sup.rpc("save_report_edit_atomic",{
+        p_report_id:id,
+        p_reason:reason,
+        p_payload:payload,
+        p_changes:changes,
+        p_details:details
+      });
+      if(saveError)throw saveError;
+    }
     if(isMerchandise){
       const {data:savedDetails,error:savedDetailsError}=await sup.from("report_merchandise_details").select("id,sort_order").eq("report_id",id).order("sort_order",{ascending:true});
       if(savedDetailsError)throw savedDetailsError;
