@@ -1871,8 +1871,32 @@ $("editMerchandiseSection").hidden =
   function changed(oldValue,newValue){return String(oldValue??"")!==String(newValue??"")}
 
  
+let editPendingPhotos=[];
+  $("editAddPhotos").onclick=()=>$("editPhotosInput").click();
+  $("editPhotosInput").addEventListener("change",()=>{
+    editPendingPhotos=[...editPendingPhotos,...Array.from($("editPhotosInput").files||[])];
+    $("editPhotosInput").value="";
+    $("editPhotosPreview").textContent=editPendingPhotos.length+" fotografía(s) lista(s) para adjuntar.";
+  });
+  $("editUploadPhotos").onclick=async()=>{
+    if(!(currentIsAdmin||currentIsSupervisor||currentRole==="operador"))return;
+    const reportId=$("editReportId").value;
+    if(!editPendingPhotos.length)return msg("editPhotosMessage","Selecciona primero las fotografías.");
+    const button=$("editUploadPhotos");button.disabled=true;msg("editPhotosMessage","Subiendo fotografías…");
+    try{
+      const {count,error:countError}=await sup.from("report_photos").select("id",{count:"exact",head:true}).eq("report_id",reportId);
+      if(countError)throw countError;
+      for(let i=0;i<editPendingPhotos.length;i++)await uploadPhoto(reportId,editPendingPhotos[i],(count||0)+i,null);
+      const uploaded=editPendingPhotos.length;editPendingPhotos=[];$("editPhotosPreview").textContent="";$("editPhotosInput").value="";
+      msg("editPhotosMessage",uploaded+" fotografía(s) adjuntada(s) al reporte.");
+      const {error:eventError}=await sup.rpc("add_report_event",{p_report_id:reportId,p_event_type:"SOPORTES_CARGADOS",p_message:uploaded+" fotografía(s) adjuntada(s) desde edición"});
+      if(eventError)console.warn("Fotos guardadas; evento no registrado:",eventError);
+    }catch(error){console.error(error);msg("editPhotosMessage",error.message||"No se pudieron subir las fotografías.");}
+    finally{button.disabled=false;}
+  };
+
 $("saveEditSignatures").onclick=async()=>{
-    if(!(currentIsAdmin||currentIsSupervisor))return;
+    if(!(currentIsAdmin||currentIsSupervisor||currentRole==="operador"))return;
     const reportId=$("editReportId").value;
     const button=$("saveEditSignatures");
     button.disabled=true;
