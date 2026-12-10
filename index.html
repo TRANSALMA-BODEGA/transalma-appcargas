@@ -314,8 +314,13 @@
       <p id="editSignatureMessage" class="hint"></p>
     </section>
         <label>Motivo de la corrección<input id="editReason" required placeholder="Explique qué se corrigió y por qué"></label>
-    <button id="saveEdit">Guardar corrección</button>
+    <div class="actions">
+      <button id="saveEdit">💾 Guardar corrección</button>
+      <button id="editGeneratePdf" type="button" class="secondary">📄 Generar PDF</button>
+      <button id="editSendEmail" type="button" class="secondary">📧 Enviar al cliente</button>
+    </div>
     <p id="editMessage"></p>
+    <p id="editPdfMessage" class="hint"></p>
   </form>
 </section>
 
