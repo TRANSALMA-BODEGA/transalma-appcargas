@@ -11,6 +11,7 @@ let currentRole=null;
 let currentIsAdmin=false;
 let currentCanOperate=false;
 let currentIsSupervisor=false;
+let editSavedForPdf=false;
 
 let lastSavedReportId=sessionStorage.getItem("lastSavedReportId");
 let lastSavedReportNumber=sessionStorage.getItem("lastSavedReportNumber");
@@ -1444,6 +1445,7 @@ $("sendReportEmail").onclick=async()=>{
   $("editGeneratePdf").onclick=async()=>{
     const reportId=$("editReportId").value;
     if(!reportId)return;
+    if(!editSavedForPdf)return msg("editPdfMessage","Primero pulsa «Guardar corrección» y espera la confirmación.");
     const button=$("editGeneratePdf");button.disabled=true;
     msg("editPdfMessage","Generando PDF con los datos y soportes guardados…");
     try{
@@ -1457,6 +1459,7 @@ $("sendReportEmail").onclick=async()=>{
   $("editSendEmail").onclick=async()=>{
     const reportId=$("editReportId").value;
     if(!reportId)return;
+    if(!editSavedForPdf)return msg("editPdfMessage","Primero pulsa «Guardar corrección» y espera la confirmación.");
     const button=$("editSendEmail");button.disabled=true;
     msg("editPdfMessage","Enviando el reporte al correo registrado…");
     try{
@@ -1775,6 +1778,8 @@ async function saveUser(userId){
   });
 
   async function openEdit(reportId){
+    editSavedForPdf=false;
+    msg("editPdfMessage","Guarda la corrección antes de generar o enviar el PDF.");
     if(!(currentIsAdmin||currentIsSupervisor||currentRole==="operador"))return;
 
     const {data,error}=await sup
@@ -2063,7 +2068,9 @@ $("editForm").onsubmit=async e=>{
         if(files.length){const {count,error:countError}=await sup.from("report_photos").select("id",{count:"exact",head:true}).eq("report_id",id);if(countError)throw countError;for(let j=0;j<files.length;j++)await uploadPhoto(id,files[j],(count||0)+j,detail.id);rows[i]._pendingDetailPhotos=[];renderEditDetailPhotos(rows[i]);}
       }
     }
+    editSavedForPdf=true;
     msg("editMessage","Corrección guardada. Las fotografías quedaron asociadas a sus consignatarios.");
+    msg("editPdfMessage","Ya puedes generar el PDF o enviarlo al cliente.");
     setTimeout(adminHistory,700);
 
   }catch(error){
