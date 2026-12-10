@@ -1713,62 +1713,29 @@ async function saveUser(userId){
 }
   
   function createEditDetailRow(detail={}){
-    const list=$("editDetailsList");
-    const row=document.createElement("div");
-    row.className="card edit-detail-row";
-    row.style.marginBottom="14px";
-
-    const heading=document.createElement("h4");
-    heading.textContent="Consignatario";
-    row.appendChild(heading);
-
-    const fields=[
-      ["Consignatario","consignatario",detail.consignatario||"",true],
-      ["B/L","bl",detail.bl||"",false],
-      ["Bultos","bultos",detail.bultos??"",false],
-      ["Clase de mercancía","clase_mercancia",detail.clase_mercancia||"",false],
-      ["Detalle de mercancía","detalle_mercancia",detail.detalle_mercancia||"",false],
-      ["Observación","observacion",detail.observacion||"",false]
-    ];
-
-    fields.forEach(([label,key,value,required])=>{
-      const wrap=document.createElement("label");
-      wrap.textContent=label;
-
-      const control=(key==="detalle_mercancia"||key==="observacion")
-        ?document.createElement("textarea")
-        :document.createElement("input");
-
-      control.className="edit-detail-field";
-      control.dataset.field=key;
-      control.value=value;
-
-      if(key==="bultos"){
-        control.type="number";
-        control.min="0";
-        control.step="1";
-      }
-
-      if(required)control.required=true;
-
-      wrap.appendChild(control);
-      row.appendChild(wrap);
-    });
-
-    const remove=document.createElement("button");
-    remove.type="button";
-    remove.className="secondary remove-edit-detail";
-    remove.textContent="Quitar consignatario";
-
-    remove.addEventListener("click",()=>{
-      if(list.querySelectorAll(".edit-detail-row").length<=1){
-        return alert("Debe conservar al menos un consignatario.");
-      }
-      row.remove();
-    });
-
-    row.appendChild(remove);
-    list.appendChild(row);
+    const list=$("editDetailsList"),row=document.createElement("div");
+    row.className="card edit-detail-row";row.style.marginBottom="14px";row._pendingDetailPhotos=[];
+    const heading=document.createElement("h4");heading.textContent="Consignatario";row.appendChild(heading);
+    const fields=[["Consignatario","consignatario",detail.consignatario||"",true],["B/L","bl",detail.bl||"",false],["Bultos","bultos",detail.bultos??"",false],["Clase de mercancía","clase_mercancia",detail.clase_mercancia||"",false],["Detalle de mercancía","detalle_mercancia",detail.detalle_mercancia||"",false],["Observación","observacion",detail.observacion||"",false]];
+    fields.forEach(([label,key,value,required])=>{const wrap=document.createElement("label");wrap.textContent=label;const c=(key==="detalle_mercancia"||key==="observacion")?document.createElement("textarea"):document.createElement("input");c.className="edit-detail-field";c.dataset.field=key;c.value=value;if(key==="bultos"){c.type="number";c.min="0";c.step="1";}if(required)c.required=true;wrap.appendChild(c);row.appendChild(wrap);});
+    const photos=document.createElement("section");photos.className="detail-photos wide";
+    photos.innerHTML='<h4>Fotografías de este consignatario</h4><p class="hint">Las fotografías se asociarán a este consignatario y su B/L.</p><button type="button" class="secondary edit-detail-add-photos">📷 Tomar o seleccionar fotografías</button><input type="file" class="edit-detail-photo-input" accept="image/*" capture="environment" multiple hidden><div class="photo-preview edit-detail-photo-preview"></div><p class="hint edit-detail-photo-status"></p>';
+    row.appendChild(photos);const input=photos.querySelector(".edit-detail-photo-input");
+    photos.querySelector(".edit-detail-add-photos").onclick=()=>input.click();
+    input.onchange=()=>{row._pendingDetailPhotos=[...row._pendingDetailPhotos,...Array.from(input.files||[])];input.value="";renderEditDetailPhotos(row);};
+    const remove=document.createElement("button");remove.type="button";remove.className="secondary remove-edit-detail";remove.textContent="Quitar consignatario";
+    remove.onclick=()=>{if(list.querySelectorAll(".edit-detail-row").length<=1)return alert("Debe conservar al menos un consignatario.");row.remove();};
+    row.appendChild(remove);list.appendChild(row);renderEditDetailPhotos(row);
+  }
+  function renderEditDetailPhotos(row){
+    const preview=row.querySelector(".edit-detail-photo-preview");if(!preview)return;preview.innerHTML="";
+    row._pendingDetailPhotos.forEach((file,index)=>{const wrap=document.createElement("div");wrap.className="photo-item";const img=document.createElement("img");img.alt=file.name;img.src=URL.createObjectURL(file);const remove=document.createElement("button");remove.type="button";remove.className="remove-photo";remove.textContent="✕ Quitar";remove.onclick=()=>{row._pendingDetailPhotos.splice(index,1);renderEditDetailPhotos(row);};wrap.append(img,remove);preview.appendChild(wrap);});
+    const status=row.querySelector(".edit-detail-photo-status");if(status)status.textContent=row._pendingDetailPhotos.length?row._pendingDetailPhotos.length+" fotografía(s) nuevas listas para guardar.":"";
+  }
+  async function loadEditDetailPhotos(reportId){
+    const {data,error}=await sup.from("report_photos").select("id,storage_path,original_name,merchandise_detail_id").eq("report_id",reportId).order("sort_order",{ascending:true});
+    if(error)throw error;const rows=[...document.querySelectorAll("#editDetailsList .edit-detail-row")];
+    for(const photo of data||[]){const row=rows.find(r=>r.dataset.detailId===String(photo.merchandise_detail_id));if(!row)continue;const {data:urlData,error:urlError}=await sup.storage.from("report-photos").createSignedUrl(photo.storage_path,3600);if(urlError||!urlData?.signedUrl)continue;const img=document.createElement("img");img.src=urlData.signedUrl;img.alt=photo.original_name||"Fotografía existente";img.style.maxWidth="110px";img.style.borderRadius="8px";row.querySelector(".edit-detail-photo-preview").appendChild(img);}
   }
 
   $("addEditDetail").addEventListener("click",()=>{
@@ -1853,7 +1820,8 @@ $("editMerchandiseSection").hidden =
     list.replaceChildren();
 
     if(data.report_type==="mercancia"){
-      details.forEach(detail=>createEditDetailRow(detail));
+      details.forEach(detail=>{createEditDetailRow(detail);const row=$("editDetailsList").lastElementChild;if(detail.id)row.dataset.detailId=detail.id;});
+      await loadEditDetailPhotos(reportId);
     }
   }
 
@@ -1872,30 +1840,6 @@ $("editMerchandiseSection").hidden =
   function changed(oldValue,newValue){return String(oldValue??"")!==String(newValue??"")}
 
  
-let editPendingPhotos=[];
-  $("editAddPhotos").onclick=()=>$("editPhotosInput").click();
-  $("editPhotosInput").addEventListener("change",()=>{
-    editPendingPhotos=[...editPendingPhotos,...Array.from($("editPhotosInput").files||[])];
-    $("editPhotosInput").value="";
-    $("editPhotosPreview").textContent=editPendingPhotos.length+" fotografía(s) lista(s) para adjuntar.";
-  });
-  $("editUploadPhotos").onclick=async()=>{
-    if(!(currentIsAdmin||currentIsSupervisor||currentRole==="operador"))return;
-    const reportId=$("editReportId").value;
-    if(!editPendingPhotos.length)return msg("editPhotosMessage","Selecciona primero las fotografías.");
-    const button=$("editUploadPhotos");button.disabled=true;msg("editPhotosMessage","Subiendo fotografías…");
-    try{
-      const {count,error:countError}=await sup.from("report_photos").select("id",{count:"exact",head:true}).eq("report_id",reportId);
-      if(countError)throw countError;
-      for(let i=0;i<editPendingPhotos.length;i++)await uploadPhoto(reportId,editPendingPhotos[i],(count||0)+i,null);
-      const uploaded=editPendingPhotos.length;editPendingPhotos=[];$("editPhotosPreview").textContent="";$("editPhotosInput").value="";
-      msg("editPhotosMessage",uploaded+" fotografía(s) adjuntada(s) al reporte.");
-      const {error:eventError}=await sup.rpc("add_report_event",{p_report_id:reportId,p_event_type:"SOPORTES_CARGADOS",p_message:uploaded+" fotografía(s) adjuntada(s) desde edición"});
-      if(eventError)console.warn("Fotos guardadas; evento no registrado:",eventError);
-    }catch(error){console.error(error);msg("editPhotosMessage",error.message||"No se pudieron subir las fotografías.");}
-    finally{button.disabled=false;}
-  };
-
 $("saveEditSignatures").onclick=async()=>{
     if(!(currentIsAdmin||currentIsSupervisor||currentRole==="operador"))return;
     const reportId=$("editReportId").value;
@@ -2077,8 +2021,17 @@ $("editForm").onsubmit=async e=>{
     });
 
     if(saveError)throw saveError;
-
-    msg("editMessage","Corrección guardada y registrada en auditoría.");
+    if(isMerchandise){
+      const {data:savedDetails,error:savedDetailsError}=await sup.from("report_merchandise_details").select("id,sort_order").eq("report_id",id).order("sort_order",{ascending:true});
+      if(savedDetailsError)throw savedDetailsError;
+      const rows=[...document.querySelectorAll("#editDetailsList .edit-detail-row")];
+      for(let i=0;i<rows.length;i++){
+        const files=rows[i]._pendingDetailPhotos||[],detail=savedDetails?.find(d=>Number(d.sort_order)===i+1);
+        if(files.length&&!detail)throw new Error("No se encontró el consignatario "+(i+1)+" para asociar sus fotografías.");
+        if(files.length){const {count,error:countError}=await sup.from("report_photos").select("id",{count:"exact",head:true}).eq("report_id",id);if(countError)throw countError;for(let j=0;j<files.length;j++)await uploadPhoto(id,files[j],(count||0)+j,detail.id);rows[i]._pendingDetailPhotos=[];renderEditDetailPhotos(rows[i]);}
+      }
+    }
+    msg("editMessage","Corrección guardada. Las fotografías quedaron asociadas a sus consignatarios.");
     setTimeout(adminHistory,700);
 
   }catch(error){
