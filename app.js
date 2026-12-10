@@ -401,6 +401,7 @@ function renderPhotoPreview() {
     ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);canvas.dataset.dirty="false";
   }
   setupSignature("sigTransportista");setupSignature("sigBodega");
+  setupSignature("editSigTransportista");setupSignature("editSigBodega");
   document.querySelectorAll(".clear-signature").forEach(b=>b.onclick=()=>clearSignature(b.dataset.canvas));
 
   async function uploadPhoto(reportId,file,index,merchandiseDetailId=null){
@@ -1840,6 +1841,11 @@ $("editMerchandiseSection").hidden =
         :String(data.reclamo_dentro_24h);
 
     $("editReason").value="";
+    $("editSigTransportistaName").value=data.transportista_nombre||"";
+    $("editSigBodegaName").value=data.bodega_nombre||"";
+    clearSignature("editSigTransportista");
+    clearSignature("editSigBodega");
+    msg("editSignatureMessage","");
     msg("editMessage","");
 
     const list=$("editDetailsList");
@@ -1865,6 +1871,24 @@ $("editMerchandiseSection").hidden =
   function changed(oldValue,newValue){return String(oldValue??"")!==String(newValue??"")}
 
  
+$("saveEditSignatures").onclick=async()=>{
+    if(!(currentIsAdmin||currentIsSupervisor))return;
+    const reportId=$("editReportId").value;
+    const button=$("saveEditSignatures");
+    button.disabled=true;
+    msg("editSignatureMessage","Guardando firmas…");
+    try{
+      const a=await uploadSignature(reportId,"transportista",$("editSigTransportistaName").value,$("editSigTransportista"));
+      const b=await uploadSignature(reportId,"bodega",$("editSigBodegaName").value,$("editSigBodega"));
+      if(!a&&!b)throw new Error("Dibuja al menos una firma antes de guardar.");
+      const {error:eventError}=await sup.rpc("add_report_event",{p_report_id:reportId,p_event_type:"SOPORTES_CARGADOS",p_message:"Firmas completadas desde edición del reporte"});
+      if(eventError)console.warn("Firmas guardadas; no se pudo registrar evento:",eventError);
+      msg("editSignatureMessage","Firmas guardadas correctamente en el reporte.");
+      clearSignature("editSigTransportista");clearSignature("editSigBodega");
+    }catch(error){console.error(error);msg("editSignatureMessage",error.message||"No se pudieron guardar las firmas.");}
+    finally{button.disabled=false;}
+  };
+
 $("editForm").onsubmit=async e=>{
   e.preventDefault();
 
