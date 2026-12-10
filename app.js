@@ -415,7 +415,8 @@ function renderPhotoPreview() {
   }
 
   async function uploadSignature(reportId,role,name,canvas){
-    if(canvas.dataset.dirty!=="true")throw new Error(`Falta la firma de ${role}.`);
+    // Las firmas son opcionales al guardar el reporte; pueden agregarse posteriormente.
+    if(canvas.dataset.dirty!=="true")return false;
     const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
     if(!blob)throw new Error(`No se pudo preparar la firma de ${role}.`);
     const path=`${reportId}/${role}.png`;
@@ -423,6 +424,7 @@ function renderPhotoPreview() {
     if(error)throw error;
     const {error:dbError}=await sup.from("report_signatures").upsert({report_id:reportId,role,storage_path:path,signer_name:name.trim()||null},{onConflict:"report_id,role"});
     if(dbError)throw new Error(`No se pudo guardar la firma en report_signatures: ${dbError.message||"error RLS"}`);
+    return true;
   }
 
   $("reportForm").onsubmit=async e=>{
@@ -610,9 +612,11 @@ if(t==="mercancia" && merchandiseDetails.length){
       }else{
         for(let i=0;i<files.length;i++)await uploadPhoto(reportId,files[i],i);
       }
-      await uploadSignature(reportId,"transportista",$("transportistaNombreFirma").value,$("sigTransportista"));
-      await uploadSignature(reportId,"bodega",$("bodegaNombreFirma").value,$("sigBodega"));
-      const e2=await sup.rpc("add_report_event",{p_report_id:reportId,p_event_type:"SOPORTES_CARGADOS",p_message:`Fotos y firmas cargadas para ${data.report_number}`});
+      const signaturesSaved = [
+        await uploadSignature(reportId,"transportista",$("transportistaNombreFirma").value,$("sigTransportista")),
+        await uploadSignature(reportId,"bodega",$("bodegaNombreFirma").value,$("sigBodega"))
+      ].filter(Boolean).length;
+      const e2=await sup.rpc("add_report_event",{p_report_id:reportId,p_event_type:"SOPORTES_CARGADOS",p_message:`Fotos cargadas para ${data.report_number}; firmas guardadas: ${signaturesSaved}/2`});
       if(e2.error)console.warn("Reporte guardado, pero no se pudo registrar SOPORTES_CARGADOS:",e2.error);
 
       lastSavedReportId=reportId;
@@ -622,7 +626,7 @@ sessionStorage.setItem("lastSavedReportId",reportId);
 sessionStorage.setItem("lastSavedReportNumber",data.report_number);
 
 $("pdfActions").hidden=false;
-      msg("formMessage",`Reporte ${data.report_number} guardado con ${files.length} foto(s) y 2 firmas.`);
+      msg("formMessage",`Reporte ${data.report_number} guardado con ${files.length} foto(s) y ${signaturesSaved}/2 firmas. Puedes completar las firmas después.`);
       $("reportForm").reset();setDate();clearSignature("sigTransportista");clearSignature("sigBodega");selectedPhotos=[];$("photoPreview").innerHTML="";
       document.querySelectorAll(".merchandise-detail").forEach(block=>{block._selectedPhotos=[];renderDetailPhotoPreview(block);});
     }catch(error){console.error(error);msg("formMessage",error.message||"No se pudo guardar el reporte.")}
