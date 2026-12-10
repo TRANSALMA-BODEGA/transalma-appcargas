@@ -1485,7 +1485,7 @@ $("sendReportEmail").onclick=async()=>{
   }
 
   async function adminHistory(){
-    if(!(currentIsAdmin||currentIsSupervisor))return;
+    if(!(currentIsAdmin||currentIsSupervisor||currentRole==="operador"))return;
     closeAllPanels();$("adminPanel").hidden=false;$("adminContent").textContent="Cargando…";
     const {data,error}=await sup.from("reports").select("id,report_number,fecha,report_type,contenedor,consignatario,status,resultado,is_test,updated_at").order("created_at",{ascending:false}).limit(100);
     if(error)return $("adminContent").textContent=error.message;
@@ -1498,7 +1498,7 @@ $("sendReportEmail").onclick=async()=>{
         <td class="actions-cell">
           
           <button type="button" class="admin-pdf" data-id="${esc(r.id)}">📄 PDF</button>
-          ${(currentIsAdmin||currentIsSupervisor)&&r.status!=="ANULADO"
+          ${(currentIsAdmin||currentIsSupervisor||currentRole==="operador")&&r.status!=="ANULADO"
             ? `<button type="button" class="admin-edit" data-id="${esc(r.id)}">✏️ Editar</button>`
             : ""}
           ${currentIsAdmin
@@ -1775,7 +1775,7 @@ async function saveUser(userId){
   });
 
   async function openEdit(reportId){
-    if(!(currentIsAdmin||currentIsSupervisor))return;
+    if(!(currentIsAdmin||currentIsSupervisor||currentRole==="operador"))return;
 
     const {data,error}=await sup
       .from("reports").select("*").eq("id",reportId).single();
@@ -1892,7 +1892,7 @@ $("saveEditSignatures").onclick=async()=>{
 $("editForm").onsubmit=async e=>{
   e.preventDefault();
 
-  if(!(currentIsAdmin||currentIsSupervisor))return;
+  if(!(currentIsAdmin||currentIsSupervisor||currentRole==="operador"))return;
 
   const id=$("editReportId").value;
   const reason=$("editReason").value.trim();
