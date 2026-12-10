@@ -1441,6 +1441,36 @@ $("sendReportEmail").onclick=async()=>{
     b.disabled=false;
   }
 };
+  $("editGeneratePdf").onclick=async()=>{
+    const reportId=$("editReportId").value;
+    if(!reportId)return;
+    const button=$("editGeneratePdf");button.disabled=true;
+    msg("editPdfMessage","Generando PDF con los datos y soportes guardados…");
+    try{
+      await generatePdf(reportId);
+      const {data:report,error}=await sup.from("reports").select("report_number").eq("id",reportId).single();
+      if(error)throw error;
+      msg("editPdfMessage",`PDF ${report.report_number} generado y descargado correctamente.`);
+    }catch(error){console.error(error);msg("editPdfMessage",error.message||"No se pudo generar el PDF.");}
+    finally{button.disabled=false;}
+  };
+  $("editSendEmail").onclick=async()=>{
+    const reportId=$("editReportId").value;
+    if(!reportId)return;
+    const button=$("editSendEmail");button.disabled=true;
+    msg("editPdfMessage","Enviando el reporte al correo registrado…");
+    try{
+      const {data:report,error:reportError}=await sup.from("reports").select("report_number,pdf_storage_path,client_emails,client_email").eq("id",reportId).single();
+      if(reportError)throw reportError;
+      if(!report.pdf_storage_path)throw new Error("Primero debes guardar la corrección y generar el PDF.");
+      const {data,error}=await sup.functions.invoke("send-report-email",{body:{report_id:reportId}});
+      if(error)throw error;
+      if(!data?.success)throw new Error(data?.error||"No se pudo enviar el correo.");
+      msg("editPdfMessage",data.message||`Reporte ${report.report_number} enviado correctamente.`);
+    }catch(error){console.error("ERROR ENVÍO CORREO:",error);msg("editPdfMessage",error.message||"No se pudo enviar el correo.");}
+    finally{button.disabled=false;}
+  };
+
   async function downloadStoredPdf(reportId){
   const {data:report,error:reportError}=await sup
     .from("reports")
@@ -1719,10 +1749,12 @@ async function saveUser(userId){
     const fields=[["Consignatario","consignatario",detail.consignatario||"",true],["B/L","bl",detail.bl||"",false],["Bultos","bultos",detail.bultos??"",false],["Clase de mercancía","clase_mercancia",detail.clase_mercancia||"",false],["Detalle de mercancía","detalle_mercancia",detail.detalle_mercancia||"",false],["Observación","observacion",detail.observacion||"",false]];
     fields.forEach(([label,key,value,required])=>{const wrap=document.createElement("label");wrap.textContent=label;const c=(key==="detalle_mercancia"||key==="observacion")?document.createElement("textarea"):document.createElement("input");c.className="edit-detail-field";c.dataset.field=key;c.value=value;if(key==="bultos"){c.type="number";c.min="0";c.step="1";}if(required)c.required=true;wrap.appendChild(c);row.appendChild(wrap);});
     const photos=document.createElement("section");photos.className="detail-photos wide";
-    photos.innerHTML='<h4>Fotografías de este consignatario</h4><p class="hint">Las fotografías se asociarán a este consignatario y su B/L.</p><button type="button" class="secondary edit-detail-add-photos">📷 Tomar o seleccionar fotografías</button><input type="file" class="edit-detail-photo-input" accept="image/*" capture="environment" multiple hidden><div class="photo-preview edit-detail-photo-preview"></div><p class="hint edit-detail-photo-status"></p>';
-    row.appendChild(photos);const input=photos.querySelector(".edit-detail-photo-input");
-    photos.querySelector(".edit-detail-add-photos").onclick=()=>input.click();
-    input.onchange=()=>{row._pendingDetailPhotos=[...row._pendingDetailPhotos,...Array.from(input.files||[])];input.value="";renderEditDetailPhotos(row);};
+    photos.innerHTML='<h4>Fotografías de este consignatario</h4><p class="hint">Las fotografías se asociarán a este consignatario y su B/L.</p><div class="photo-actions"><button type="button" class="secondary edit-detail-take-photo">📷 Tomar fotografía</button><button type="button" class="secondary edit-detail-gallery-photo">🖼️ Añadir desde galería</button></div><input type="file" class="edit-detail-camera-input" accept="image/*" capture="environment" hidden><input type="file" class="edit-detail-gallery-input" accept="image/*" multiple hidden><div class="photo-preview edit-detail-photo-preview"></div><p class="hint edit-detail-photo-status"></p>';
+    row.appendChild(photos);
+    const cameraInput=photos.querySelector(".edit-detail-camera-input"),galleryInput=photos.querySelector(".edit-detail-gallery-input");
+    photos.querySelector(".edit-detail-take-photo").onclick=()=>cameraInput.click();
+    photos.querySelector(".edit-detail-gallery-photo").onclick=()=>galleryInput.click();
+    [cameraInput,galleryInput].forEach(input=>input.onchange=()=>{row._pendingDetailPhotos=[...row._pendingDetailPhotos,...Array.from(input.files||[])];input.value="";renderEditDetailPhotos(row);});
     const remove=document.createElement("button");remove.type="button";remove.className="secondary remove-edit-detail";remove.textContent="Quitar consignatario";
     remove.onclick=()=>{if(list.querySelectorAll(".edit-detail-row").length<=1)return alert("Debe conservar al menos un consignatario.");row.remove();};
     row.appendChild(remove);list.appendChild(row);renderEditDetailPhotos(row);
