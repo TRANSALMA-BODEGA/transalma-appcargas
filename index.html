@@ -294,6 +294,15 @@
         <select id="editReclamo24"><option value="">Seleccione</option><option value="true">Sí</option><option value="false">No</option></select>
       </label>
     </div>
+    <section class="subcard">
+      <h3>Fotografías del reporte</h3>
+      <p class="hint">Adjunta las fotografías faltantes al reporte existente; no se crea un número nuevo.</p>
+      <button id="editAddPhotos" type="button" class="secondary">📷 Seleccionar fotografías</button>
+      <input id="editPhotosInput" type="file" accept="image/*" multiple hidden>
+      <p id="editPhotosPreview" class="hint"></p>
+      <button id="editUploadPhotos" type="button">Subir fotografías al reporte</button>
+      <p id="editPhotosMessage" class="hint"></p>
+    </section>
     <section class="subcard signatures">
       <h3>Firmas del reporte</h3>
       <p class="hint">Agrega las firmas faltantes. Cada firma se guarda directamente en el reporte existente.</p>
