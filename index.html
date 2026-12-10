@@ -294,7 +294,17 @@
         <select id="editReclamo24"><option value="">Seleccione</option><option value="true">Sí</option><option value="false">No</option></select>
       </label>
     </div>
-    <label>Motivo de la corrección<input id="editReason" required placeholder="Explique qué se corrigió y por qué"></label>
+    <section class="subcard signatures">
+      <h3>Firmas del reporte</h3>
+      <p class="hint">Agrega las firmas faltantes. Cada firma se guarda directamente en el reporte existente.</p>
+      <div class="signature-grid">
+        <div><label>Nombre del transportista<input id="editSigTransportistaName" placeholder="Nombre completo"></label><canvas id="editSigTransportista" class="signature-pad" width="700" height="260"></canvas><button type="button" class="secondary clear-signature" data-canvas="editSigTransportista">Limpiar</button></div>
+        <div><label>Nombre de BODEGA / Chequeador<input id="editSigBodegaName" placeholder="Nombre completo"></label><canvas id="editSigBodega" class="signature-pad" width="700" height="260"></canvas><button type="button" class="secondary clear-signature" data-canvas="editSigBodega">Limpiar</button></div>
+      </div>
+      <button id="saveEditSignatures" type="button">Guardar firmas del reporte</button>
+      <p id="editSignatureMessage" class="hint"></p>
+    </section>
+        <label>Motivo de la corrección<input id="editReason" required placeholder="Explique qué se corrigió y por qué"></label>
     <button id="saveEdit">Guardar corrección</button>
     <p id="editMessage"></p>
   </form>
