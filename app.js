@@ -2046,8 +2046,17 @@ $("editForm").onsubmit=async e=>{
     }
 
     const hasPendingPhotos = isMerchandise && detailRows.some(row => (row._pendingDetailPhotos||[]).length>0);
-    if(!Object.keys(changes).length && !hasPendingPhotos){
-      throw new Error("No se detectaron cambios ni fotografías nuevas.");
+    const hasDataChanges = Object.keys(changes).length > 0;
+
+    // Permitir registrar una corrección cuyo único contenido sea el motivo,
+    // por ejemplo cuando se documenta que faltan fotos y se completarán después.
+    if(!hasDataChanges && !hasPendingPhotos){
+      const {error:eventError}=await sup.rpc("add_report_event",{
+        p_report_id:id,
+        p_event_type:"CORRECCION_REGISTRADA",
+        p_message:`Corrección registrada sin cambios adicionales. Motivo: ${reason}`
+      });
+      if(eventError)throw eventError;
     }
 
     // Si solo se adjuntan fotos, no invocar la RPC de edición: subirlas
@@ -2073,7 +2082,9 @@ $("editForm").onsubmit=async e=>{
       }
     }
     editSavedForPdf=true;
-    msg("editMessage","Corrección guardada. Las fotografías quedaron asociadas a sus consignatarios.");
+    msg("editMessage",hasDataChanges || hasPendingPhotos
+      ?"Corrección guardada. Las fotografías quedaron asociadas a sus consignatarios."
+      :"Corrección registrada correctamente. No se modificaron datos ni se añadieron fotografías.");
     msg("editPdfMessage","Ya puedes generar el PDF o enviarlo al cliente.");
     setTimeout(adminHistory,700);
 
