@@ -1372,10 +1372,10 @@ console.time("PDF - Generación");
 console.timeEnd("PDF - Subida a Supabase");
     // Un reporte anulado debe conservar su estado ANULADO.
     const nextStatus=report.status==="ANULADO"?"ANULADO":"PDF_GENERADO";
-    const {error:updError}=await sup
-      .from("reports")
-      .update({pdf_storage_path:path,status:nextStatus})
-      .eq("id",reportId);
+    const {error:updError}=await sup.rpc("save_report_pdf_metadata",{
+      p_report_id:reportId,
+      p_storage_path:path
+    });
     if(updError)throw updError;
 
     // La trazabilidad no debe impedir la descarga del PDF.
